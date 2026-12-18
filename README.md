@@ -1,119 +1,76 @@
-# THS Onboarding — versão Node/Vercel
+# Onboarding SSP/THS
 
-Projeto Node.js pronto para deploy na [Vercel](https://vercel.com), empacotando a
-trilha de onboarding (`public/index.html`, uma página única autocontida) como
-site estático, com um servidor Express opcional incluído para rodar localmente.
+Página de onboarding (trilha de conhecimento) para colaboradores(as) da
+THS Tecnologia alocados na SSP-SP, publicada como app Node.js simples para
+deploy no Vercel.
 
 ## Estrutura
 
 ```
-.
+ths-onboarding/
 ├── public/
-│   └── index.html      # a trilha de onboarding completa (HTML/CSS/JS inline)
+│   └── index.html        ← a página inteira (HTML/CSS/JS em um arquivo só)
 ├── api/
-│   ├── health.js             # exemplo de função serverless Node (GET /api/health)
-│   └── send-termo-email.js   # envia o e-mail do Termo de Confidencialidade via Microsoft Graph/O365
-├── dev-server.js         # servidor Express para desenvolvimento local (não usado em produção na Vercel)
+│   └── send-termo-email.js  ← função serverless: envia o e-mail de confirmação
+│                                do Termo de Confidencialidade via Microsoft Graph
+├── dev-server.js          ← servidor local p/ testar tudo sem precisar do Vercel
+├── vercel.json
 ├── package.json
-└── vercel.json           # configuração de deploy estático na Vercel ("framework": null)
+└── .env.example           ← copie para .env e preencha para testar o envio de e-mail
 ```
-
-> **Por que `dev-server.js` e não `server.js`?** A Vercel detecta automaticamente
-> frameworks de backend Node.js quando encontra `express` nas dependências
-> combinado com um arquivo como `server.js`/`app.js`/`index.js` na raiz. Isso
-> fazia a Vercel tentar rodar este projeto como uma aplicação de servidor (e
-> procurar o entrypoint *dentro* de `public/`, causando falha de build). Por
-> isso o servidor de desenvolvimento foi renomeado para `dev-server.js` e o
-> `vercel.json` define `"framework": null` — assim a Vercel trata o projeto
-> como um site 100% estático, exatamente como ele roda em produção.
 
 ## Rodando localmente
 
 ```bash
 npm install
-npm start
+cp .env.example .env   # preencha com as credenciais do Azure AD (veja abaixo)
+npm run dev
 ```
 
-Acesse http://localhost:3000.
+Abra http://localhost:3000. Sem as credenciais configuradas, a página
+funciona normalmente — só o envio do e-mail de confirmação do Termo de
+Confidencialidade falha (de forma não bloqueante: a etapa é concluída
+mesmo assim, só avisando que o e-mail não foi enviado).
 
-## Deploy na Vercel
+## Deploy no Vercel
 
-### Opção 1 — via CLI
+1. Suba esta pasta para um repositório Git (GitHub/GitLab/Bitbucket) ou
+   rode `vercel` diretamente pela CLI a partir desta pasta.
+2. No painel do projeto no Vercel, em **Settings → Environment Variables**,
+   configure:
+   - `AZURE_TENANT_ID`
+   - `AZURE_CLIENT_ID`
+   - `AZURE_CLIENT_SECRET`
+   - `MAIL_SENDER_UPN`
+   - `MAIL_TO` (opcional)
+   - `MAIL_CC` (opcional)
+3. Deploy. O Vercel detecta `public/` como site estático e `api/` como
+   função serverless automaticamente.
 
-```bash
-npm install -g vercel
-vercel login
-vercel          # deploy de preview
-vercel --prod   # deploy de produção
-```
+## Configurando o envio de e-mail (Microsoft Graph)
 
-### Opção 2 — via painel da Vercel
+O envio usa o fluxo OAuth2 *client credentials* (aplicação, sem login de
+usuário), chamando `POST /users/{MAIL_SENDER_UPN}/sendMail` da Microsoft
+Graph. Passos no [Azure Portal](https://portal.azure.com) (Entra ID):
 
-1. Suba esta pasta para um repositório no GitHub/GitLab/Bitbucket.
-2. Em vercel.com → **Add New... → Project**, importe o repositório.
-3. A Vercel detecta automaticamente o `vercel.json` (site estático servido a
-   partir de `public/`) — não é necessário configurar build command nem
-   output directory manualmente.
-4. Clique em **Deploy**.
+1. **Registrar um aplicativo**: Entra ID → App registrations → New registration.
+2. **Gerar um client secret**: dentro do app → Certificates & secrets → New
+   client secret. Copie o valor (só aparece uma vez) em `AZURE_CLIENT_SECRET`.
+3. **Conceder permissão de API**: API permissions → Add a permission →
+   Microsoft Graph → **Application permissions** → `Mail.Send`. Depois,
+   clique em **Grant admin consent** (precisa de um admin do tenant).
+4. **IDs**: `AZURE_TENANT_ID` e `AZURE_CLIENT_ID` aparecem na página
+   "Overview" do app registrado (Directory/tenant ID e Application/client ID).
+5. **Caixa remetente**: `MAIL_SENDER_UPN` é o e-mail/UPN de uma caixa real
+   no tenant (ex.: `onboarding@ths.inf.br`) — é dela que o e-mail sai.
 
-## E-mail do Termo de Confidencialidade (api/send-termo-email.js)
+Sem essas variáveis configuradas, o endpoint responde com erro e o
+front-end mostra o aviso "termo assinado, mas e-mail não enviado" — a
+conclusão da etapa não é bloqueada por isso.
 
-Ao concluir a etapa **Termo de Confidencialidade**, a trilha chama
-`POST /api/send-termo-email` com o nome completo (assinatura) e os dados da
-etapa. Essa função serverless envia um e-mail com esses dados para
-`adalberto.martins@ths.inf.br`, com cópia para `sandro.silva@ths.inf.br`,
-usando a **Microsoft Graph API** (Office 365) — não usa SMTP tradicional,
-então funciona mesmo com MFA/Security Defaults ativos na caixa remetente.
+## Editando o conteúdo da trilha
 
-**Variáveis de ambiente obrigatórias** (Vercel → Project → Settings →
-Environment Variables):
-
-| Variável | Descrição |
-| --- | --- |
-| `AZURE_TENANT_ID` | Tenant (Directory) ID do Azure AD da THS |
-| `AZURE_CLIENT_ID` | Application (client) ID do App Registration |
-| `AZURE_CLIENT_SECRET` | Client secret gerado para esse App Registration |
-| `MAIL_SENDER_UPN` | Caixa que efetivamente envia o e-mail (ex.: `ammartins@ths.inf.br`) |
-
-**Opcionais** (já têm como padrão os destinatários pedidos; aceitam vários
-e-mails separados por vírgula):
-
-| Variável | Padrão |
-| --- | --- |
-| `TERMO_MAIL_TO` | `adalberto.martins@ths.inf.br` |
-| `TERMO_MAIL_CC` | `sandro.silva@ths.inf.br` |
-
-**Como gerar as credenciais do Azure AD** (precisa de um admin do tenant):
-
-1. [portal.azure.com](https://portal.azure.com) → **Azure Active Directory**
-   → **App registrations** → **New registration** (qualquer nome, ex.:
-   "THS Onboarding - Envio de E-mail").
-2. Nesse app → **API permissions** → **Add a permission** → **Microsoft
-   Graph** → **Application permissions** → marque **Mail.Send** → **Add
-   permissions** → clique em **Grant admin consent for `<tenant>`**.
-3. **Certificates & secrets** → **New client secret** → copie o *Value*
-   assim que for gerado (ele some depois, só pode ser visto nesse momento).
-4. Em **Overview**, copie o **Application (client) ID** e o **Directory
-   (tenant) ID** — são o `AZURE_CLIENT_ID` e o `AZURE_TENANT_ID`.
-
-Se o envio falhar mesmo com o consentimento acima concedido, peça para a TI
-checar se existe alguma *Application Access Policy* no Exchange Online
-restringindo quais caixas esse aplicativo pode usar para enviar e-mail — com
-permissão de aplicativo, por padrão ele pode enviar como qualquer caixa do
-tenant, a menos que essa política limite isso.
-
-Enquanto essas variáveis não estiverem configuradas, o clique em "concluir"
-dessa etapa vai falhar (mostrando a mensagem de erro/tentar novamente) — é
-esperado, até a TI terminar a configuração do app no Azure AD.
-
-## Observações
-
-- A trilha em si (progresso, i18n, modais, organogramas) roda inteiramente no
-  navegador — `public/index.html` não depende de nenhuma chamada ao
-  servidor para funcionar, **exceto** a etapa do Termo de Confidencialidade,
-  que depende de `api/send-termo-email.js` (ver seção acima).
-- `api/health.js` é só um exemplo de função serverless Node, caso no futuro
-  você queira adicionar outras integrações de backend.
-- Para atualizar o conteúdo da trilha, edite `public/index.html` e rode
-  `vercel --prod` novamente (ou dê push no repositório, se estiver usando
-  deploy automático via Git).
+Todo o conteúdo (textos, organograma, etapas) está em `public/index.html`,
+em um único arquivo HTML/CSS/JS autocontido. Procure pelo objeto `ETAPAS`
+no `<script>` para editar o corpo de cada etapa, ou pelas classes
+`.of-node` / `.of-member` para editar os organogramas.
