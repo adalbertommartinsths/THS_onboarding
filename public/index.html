@@ -1245,18 +1245,20 @@
      JS) desce diretamente por cima, e a linha sólida vinda de Luciano
      Cardeal chega até aqui na diagonal. */
   /* Equipe de apoio (Analistas de Negócios): logo abaixo de Luciano
-     Cardeal, um de cada lado do centro, fora das colunas de setor. Ficam
-     um pouco afastados de Luciano para que as linhas até Sandro e os
-     supervisores passem por fora deles, e não por trás. */
+     Cardeal, um de cada lado. A linha de Luciano desce entre os dois até
+     ".of-tronco" (um ponto sem tamanho na base da linha), e só dali se
+     abre para Sandro e os supervisores, sem cruzar os dois cartões. */
   .of-apoio-row {
     position: relative;
     z-index: 1;
     display: flex;
     justify-content: center;
-    gap: 40px;
-    margin: 70px 0 4px;
+    align-items: flex-start;
+    gap: 50px;
+    margin: -6px 0 10px;
   }
   .of-apoio-row .of-node { margin: 0; }
+  .of-tronco { width: 1px; height: 0; align-self: flex-end; margin-bottom: -12px; }
   .of-sandro-row {
     position: relative;
     z-index: 1;
@@ -3305,6 +3307,7 @@
                 <div class="of-name">Rogério Rocha</div>
                 <div class="of-role">Analista de Negócios</div>
               </div>
+              <div class="of-tronco" id="ofLucianoTronco"></div>
               <div class="of-node" id="ofJosicarlo">
                 <div class="of-avatar">JM</div>
                 <div class="of-name">Josicarlo Montanha</div>
@@ -5093,12 +5096,13 @@ Solicitante: Sandro - Gerência da Fábrica.</code></pre>
             const y1 = fromRect.bottom - contRect.top;
             const x2 = toRect.left + toRect.width / 2 - contRect.left;
             const y2 = toRect.top - contRect.top;
+            const [ax1, ay1, ax2, ay2] = [x1, y1, x2, y2];
             const criarTraco = () => {
               const el = document.createElementNS(SVG_NS, 'line');
-              el.setAttribute('x1', x1);
-              el.setAttribute('y1', y1);
-              el.setAttribute('x2', x2);
-              el.setAttribute('y2', y2);
+              el.setAttribute('x1', ax1);
+              el.setAttribute('y1', ay1);
+              el.setAttribute('x2', ax2);
+              el.setAttribute('y2', ay2);
               return el;
             };
             const linha = criarTraco();
@@ -5171,13 +5175,14 @@ Solicitante: Sandro - Gerência da Fábrica.</code></pre>
       { from: 'ofThiago', to: 'ofAndre' },
       { from: 'ofThiago', to: 'ofFernandoXavier' },
       { from: 'ofAndre', to: 'ofLuciano' },
-      { from: 'ofLuciano', to: 'ofSandro' },
-      { from: 'ofLuciano', to: 'ofKelly' },
-      { from: 'ofLuciano', to: 'ofMarcia' },
-      { from: 'ofLuciano', to: 'ofChristian' },
-      { from: 'ofLuciano', to: 'ofAlison' },
+      { from: 'ofLuciano', to: 'ofLucianoTronco' },
       { from: 'ofLuciano', to: 'ofRogerio' },
       { from: 'ofLuciano', to: 'ofJosicarlo' },
+      { from: 'ofLucianoTronco', to: 'ofSandro' },
+      { from: 'ofLucianoTronco', to: 'ofKelly' },
+      { from: 'ofLucianoTronco', to: 'ofMarcia' },
+      { from: 'ofLucianoTronco', to: 'ofChristian' },
+      { from: 'ofLucianoTronco', to: 'ofAlison' },
       { from: 'ofSandro', to: 'ofFabricaBar', dashed: true },
       { from: 'ofSandro', to: 'ofJuliana' },
     ], 'orgFlowSearch', 'orgFlowSearchClear', 'orgFlowResultCount');
